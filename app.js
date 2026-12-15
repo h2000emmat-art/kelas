@@ -120,7 +120,7 @@ function topicForm(i){
   m.querySelector('#aq').onclick=()=>m.querySelector('#qs').insertAdjacentHTML('beforeend',qh());
   const done=async r=>{if(r.error)return alert('خطا: '+r.error.message);m.remove();await home();openCourse(cur.id)};
   m.querySelector('#sv').onclick=()=>{
-    const quiz=[...m.querySelectorAll('.q')].map(q=>{const r=[...q.querySelectorAll('.ra')];
+    const quiz=[...m.querySelectorAll('#qs .q')].map(q=>{const r=[...q.querySelectorAll('.ra')];
       return{q:q.querySelector('.qq').value.trim(),o:[...q.querySelectorAll('.qo')].map(x=>x.value.trim()),a:Math.max(0,r.findIndex(x=>x.checked))}}).filter(q=>q.q);
     const videos=[...m.querySelectorAll('#vs .q')].map(q=>({t:q.querySelector('.vt').value.trim(),u:q.querySelector('.vu').value.trim(),k:q.querySelector('.vk').value})).filter(v=>v.u);
     const n={title:m.querySelector('#tt').value.trim(),exercise:m.querySelector('#te').value.trim(),quiz,videos};
