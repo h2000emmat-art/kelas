@@ -9,7 +9,7 @@ const T=()=>me.role=='teacher';
 async function boot(){const{data:{session}}=await sb.auth.getSession();session?loadMe(session.user.id):authView()}
 async function loadMe(uid){
   const{data}=await sb.from('profiles').select('*').eq('id',uid).single();
-  me={uid,name:data?.full_name,phone:data?.phone,role:data?.role||'student'};home();
+  me={uid,name:data?.full_name,phone:data?.phone,role:data?.role||'student',avatar:data?.avatar};home();
 }
 function logout(){sb.auth.signOut().then(()=>{me=null;authView()})}
 boot();
@@ -40,7 +40,7 @@ async function submitAuth(){
   if(r.error){const m=r.error.message;return e.textContent=/Invalid login/i.test(m)?'نام کاربری یا رمز اشتباه است':/already/i.test(m)?'این نام کاربری قبلاً گرفته شده':/at least/i.test(m)?'رمز حداقل ۶ کاراکتر باشد':m}
   loadMe(r.data.user.id);
 }
-function hdr(t,back){return `<div class=top>${back?`<button class="btn or sm" onclick="${back}">‹</button>`:`<img src="logo.svg">`}<h2>${t}</h2>
+function hdr(t,back){return `<div class=top>${back?`<button class="btn or sm" onclick="${back}">‹</button>`:`<img src="${me?.avatar||'logo.svg'}" onclick="profileForm()">`}<h2>${t}</h2>
 ${!back?`<button class="btn sm" onclick="logout()">خروج</button>`:''}</div>`}
 async function load(){
   const[c,t]=await Promise.all([sb.from('courses').select('*').order('created_at',{ascending:false}),sb.from('topics').select('*').order('position')]);
@@ -49,52 +49,81 @@ async function load(){
 async function home(){
   await load();$('#nav').innerHTML='';
   A.innerHTML=hdr(`سلام ${esc(me.name||'استاد')} 👋`)+
-  (T()?`<button class="btn or" onclick="courseForm()">＋ دوره جدید</button>`:'')+
+  (T()?`<button class="btn or" onclick="courseForm()">＋ دوره جدید</button>`:`<button class="btn or" onclick="joinForm()">🔑 ورود به دوره با کد</button>`)+
   (courses.map(c=>`<div class="card tap row" onclick="openCourse('${c.id}')">
    <img class=logo src="${c.logo||'logo.svg'}"><div style="flex:3"><h3>${esc(c.title)}</h3>
-   <span class=tag>${fa(c.topics.length)} جلسه</span></div></div>`).join('')||'<div class=card>هنوز دوره‌ای نیست</div>');
+   <span class=tag>${fa(c.topics.length)} جلسه</span> ${T()?`<span class=tag dir=ltr>🔑 ${esc(c.code)}</span>`:''}</div></div>`).join('')||`<div class=card>${T()?'هنوز دوره‌ای نساخته‌اید':'هنوز وارد دوره‌ای نشده‌اید. کد دوره را از مدرس بگیرید و دکمهٔ بالا را بزنید.'}</div>`);
+}
+function imgPick(f,size,cb){
+  const u=URL.createObjectURL(f),i=new Image();
+  i.onload=()=>{const c=document.createElement('canvas');c.width=c.height=size;const x=c.getContext('2d'),s=Math.min(i.width,i.height);
+    x.drawImage(i,(i.width-s)/2,(i.height-s)/2,s,s,0,0,size,size);URL.revokeObjectURL(u);cb(c.toDataURL('image/jpeg',.8))};
+  i.onerror=()=>alert('این تصویر خوانده نشد. یک عکس JPG یا PNG انتخاب کنید.');i.src=u;
+}
+function profileForm(){
+  let data=null;
+  const m=modal(`<h3>پروفایل من</h3><div style="text-align:center"><img id=pp class=logo style="width:110px;height:110px;border-radius:30px;object-fit:cover" src="${me.avatar||'logo.svg'}"></div>
+  <p class=muted style="text-align:center">${esc(me.name)}</p><label class="btn bl" for=pf>انتخاب عکس</label>
+  <input type=file id=pf accept="image/*" style="display:none"><button class=btn id=ps>ذخیره</button>`);
+  m.querySelector('#pf').onchange=e=>{const f=e.target.files[0];f&&imgPick(f,256,d=>{data=d;m.querySelector('#pp').src=d})};
+  m.querySelector('#ps').onclick=async()=>{if(!data)return m.remove();
+    const{error}=await sb.from('profiles').update({avatar:data}).eq('id',me.uid);
+    if(error)return alert('خطا: '+error.message);me.avatar=data;m.remove();home()};
+}
+function joinForm(){
+  const m=modal(`<h3>ورود به دوره</h3><p class=muted>کد اختصاصی دوره را که مدرس به شما داده وارد کنید.</p>
+  <input id=jc dir=ltr placeholder="مثلاً A1B2C3" autocapitalize=characters><button class=btn id=jb>ورود</button><p id=je class=muted></p>`);
+  m.querySelector('#jb').onclick=async()=>{const c=m.querySelector('#jc').value.trim();if(!c)return;
+    const{error}=await sb.rpc('join_course',{p_code:c});
+    if(error)return m.querySelector('#je').textContent=/invalid/i.test(error.message)?'کد معتبر نیست':error.message;
+    m.remove();home()};
 }
 function modal(h){const m=document.createElement('div');m.className='modal';m.innerHTML=`<div>${h}</div>`;
   m.onclick=e=>e.target==m&&m.remove();document.body.appendChild(m);return m}
 function courseForm(){
   logoData='';
   const m=modal(`<h3>دوره جدید</h3><input id=ct placeholder="نام دوره">
-  <label class=muted>لوگوی دوره</label><input type=file id=cl accept="image/*">
-  <button class=btn id=cs>ذخیره</button>`);
-  m.querySelector('#cl').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();
-    r.onload=()=>{const i=new Image();i.onload=()=>{const c=document.createElement('canvas');c.width=c.height=256;
-    const x=c.getContext('2d'),s=Math.min(i.width,i.height);x.drawImage(i,(i.width-s)/2,(i.height-s)/2,s,s,0,0,256,256);
-    logoData=c.toDataURL('image/jpeg',.8)};i.src=r.result};r.readAsDataURL(f)};
+  <div style="text-align:center"><img id=lp class=logo style="width:90px;height:90px" src="logo.svg"></div>
+  <label class="btn bl" for=cl>انتخاب لوگوی دوره</label><input type=file id=cl accept="image/*" style="display:none">
+  <button class=btn id=cs>ساخت دوره و کد ورود</button>`);
+  m.querySelector('#cl').onchange=e=>{const f=e.target.files[0];f&&imgPick(f,256,d=>{logoData=d;m.querySelector('#lp').src=d})};
   m.querySelector('#cs').onclick=async()=>{const t=m.querySelector('#ct').value.trim();if(!t)return;
     const{error}=await sb.from('courses').insert({title:t,logo:logoData||null});
     if(error)return alert('خطا: '+error.message);m.remove();home()}
 }
+function copyCode(){navigator.clipboard.writeText(cur.code).then(()=>alert('کد کپی شد: '+cur.code),()=>alert('کد دوره: '+cur.code))}
 async function openCourse(id){
   cur=courses.find(c=>c.id==id);const ts=cur.topics;
   const pr={};
   if(!T()){const{data}=await sb.from('progress').select('*').eq('user_id',me.uid).eq('course_id',id);(data||[]).forEach(p=>pr[p.topic_id]=p)}
   cur.pr=pr;
+  let ti=null;if(!T()&&cur.owner){const r=await sb.rpc('teacher_info',{u:cur.owner});ti=r.data?.[0]}
   $('#nav').innerHTML=T()?`<div class=nav><div><button class="btn bl" onclick="monitor()">📊 مانیتورینگ</button><button class=btn onclick="topicForm()">＋ جلسه</button></div></div>`:'';
-  A.innerHTML=hdr(esc(cur.title),'home()')+ts.map((t,i)=>{const p=pr[t.id]||{};return `<div class="card tap row" onclick="openTopic(${i})">
+  A.innerHTML=hdr(esc(cur.title),'home()')+
+  (T()?`<div class="card row"><div><span class=muted>کد ورود شاگردان به این دوره</span><div class=code>${esc(cur.code)}</div></div><button class="btn sm or" style="flex:none" onclick="copyCode()">کپی</button></div>`:
+  ti?`<div class="card row"><img class=logo style="border-radius:50%" src="${ti.avatar||'logo.svg'}"><div style="flex:3"><span class=muted>مدرس</span><h3>${esc(ti.full_name)}</h3></div></div>`:'')+ts.map((t,i)=>{const p=pr[t.id]||{};return `<div class="card tap row" onclick="openTopic(${i})">
   <div style="flex:none;width:46px;height:46px;border-radius:15px;background:var(--pur);color:#fff;display:grid;place-items:center;font-weight:900;box-shadow:0 5px 0 #4443c9">${fa(i+1)}</div>
   <div style="flex:4"><h3>${esc(t.title)}</h3>${!T()?`<span class=tag>${p.done?'✅ تمرین':'⏳ تمرین'}</span> <span class=tag>${p.quiz_score!=null?'🏆 '+fa(p.quiz_score)+'٪':(t.quiz?.length?'❓ کویز':'')}</span>`:''}</div>
   ${T()?`<button class="btn sm or" style="flex:none" onclick="event.stopPropagation();topicForm(${i})">✎</button>`:''}</div>`}).join('')||'<div class=card>هنوز جلسه‌ای اضافه نشده</div>';
 }
 function topicForm(i){
-  const t=i!=null?cur.topics[i]:{title:'',exercise:'',quiz:[]};
+  const t=i!=null?cur.topics[i]:{title:'',exercise:'',quiz:[],videos:[]};
+  const vh=(v={t:'',u:'',k:'خلاصه'})=>`<div class=q><input class=vt placeholder="عنوان ویدیو" value="${esc(v.t)}"><input class=vu dir=ltr placeholder="لینک مستقیم ویدیو" value="${esc(v.u)}"><select class=vk>${['خلاصه','تکمیلی','کامل'].map(k=>`<option ${v.k==k?'selected':''}>${k}</option>`).join('')}</select></div>`;
   const qh=(q={q:'',o:['','','',''],a:0})=>{const g='r'+Math.random().toString(36).slice(2);
    return `<div class=q><input class=qq placeholder="سؤال" value="${esc(q.q)}">
   ${q.o.map((o,k)=>`<div class=row><input type=radio name=${g} class=ra ${q.a==k?'checked':''} style="flex:none;width:24px"><input class=qo placeholder="گزینه ${fa(k+1)}" value="${esc(o)}"></div>`).join('')}</div>`};
   const m=modal(`<h3>${i!=null?'ویرایش':'افزودن'} جلسه</h3><input id=tt placeholder="موضوع جلسه" value="${esc(t.title)}">
-  <textarea id=te rows=3 placeholder="تمرین جلسه">${esc(t.exercise)}</textarea><h3>کویز <span class=muted>(گزینهٔ درست را علامت بزنید)</span></h3><div id=qs>${(t.quiz||[]).map(qh).join('')}</div>
+  <textarea id=te rows=3 placeholder="تمرین جلسه">${esc(t.exercise)}</textarea><h3>🎬 ویدیوها</h3><div id=vs>${(t.videos||[]).map(vh).join('')}</div><button class="btn bl" id=av>＋ ویدیو</button><h3>کویز <span class=muted>(گزینهٔ درست را علامت بزنید)</span></h3><div id=qs>${(t.quiz||[]).map(qh).join('')}</div>
   <button class="btn bl" id=aq>＋ سؤال</button><button class=btn id=sv>ذخیره</button>
   ${i!=null?'<button class="btn or" id=dl>حذف جلسه</button>':''}`);
+  m.querySelector('#av').onclick=()=>m.querySelector('#vs').insertAdjacentHTML('beforeend',vh());
   m.querySelector('#aq').onclick=()=>m.querySelector('#qs').insertAdjacentHTML('beforeend',qh());
   const done=async r=>{if(r.error)return alert('خطا: '+r.error.message);m.remove();await home();openCourse(cur.id)};
   m.querySelector('#sv').onclick=()=>{
     const quiz=[...m.querySelectorAll('.q')].map(q=>{const r=[...q.querySelectorAll('.ra')];
       return{q:q.querySelector('.qq').value.trim(),o:[...q.querySelectorAll('.qo')].map(x=>x.value.trim()),a:Math.max(0,r.findIndex(x=>x.checked))}}).filter(q=>q.q);
-    const n={title:m.querySelector('#tt').value.trim(),exercise:m.querySelector('#te').value.trim(),quiz};
+    const videos=[...m.querySelectorAll('#vs .q')].map(q=>({t:q.querySelector('.vt').value.trim(),u:q.querySelector('.vu').value.trim(),k:q.querySelector('.vk').value})).filter(v=>v.u);
+    const n={title:m.querySelector('#tt').value.trim(),exercise:m.querySelector('#te').value.trim(),quiz,videos};
     if(!n.title)return;
     (i!=null?sb.from('topics').update(n).eq('id',t.id):sb.from('topics').insert({...n,course_id:cur.id,position:cur.topics.length})).then(done)};
   if(i!=null)m.querySelector('#dl').onclick=()=>confirm('حذف شود؟')&&sb.from('topics').delete().eq('id',t.id).then(done);
@@ -102,12 +131,21 @@ function topicForm(i){
 function openTopic(i){
   const t=cur.topics[i],p=cur.pr[t.id]||{};sel={};
   A.innerHTML=hdr(`جلسه ${fa(i+1)}: ${esc(t.title)}`,`openCourse('${cur.id}')`)+
-  `<div class=card><h3>📝 تمرین</h3><p>${esc(t.exercise)||'—'}</p>
+  ((t.videos||[]).length?`<div class=card><h3>🎬 ویدیوهای جلسه</h3>${t.videos.map(vidHtml).join('')}</div>`:'')+`<div class=card><h3>📝 تمرین</h3><p>${esc(t.exercise)||'—'}</p>
   ${T()?'':`<textarea id=ans rows=3 placeholder="پاسخ شما">${esc(p.answer||'')}</textarea>
   <button class="btn or" onclick="doneEx(${i})">${p.done?'✅ انجام شد (ویرایش)':'تمرین را انجام دادم'}</button>`}</div>`+
   (t.quiz?.length?`<div class=card><h3>❓ کویز</h3>${t.quiz.map((q,k)=>`<p><b>${fa(k+1)}. ${esc(q.q)}</b></p>
   ${q.o.map((o,j)=>`<label class=opt id=o${k}_${j} onclick="${T()?'':`pick(${k},${j})`}">${esc(o)}</label>`).join('')}`).join('')}
   ${T()?'':`<button class=btn onclick="grade(${i})">ثبت پاسخ‌ها</button><p id=sc style="font-weight:900"></p>`}</div>`:'');
+}
+function vidHtml(v){
+  const u=(v.u||'').trim();if(!/^https?:\/\//i.test(u))return '';
+  const yt=u.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([\w-]{6,})/),ap=u.match(/aparat\.com\/v\/(\w+)/);let b;
+  if(/\.(mp4|webm|ogg|mov)(\?|#|$)/i.test(u))b=`<video class=vid controls playsinline preload=metadata src="${esc(u)}"></video>`;
+  else if(yt)b=`<iframe class=vid src="https://www.youtube.com/embed/${yt[1]}" allowfullscreen></iframe>`;
+  else if(ap)b=`<iframe class=vid src="https://www.aparat.com/video/video/embed/videohash/${ap[1]}/vt/frame" allowfullscreen></iframe>`;
+  else b=`<a class="btn bl" style="display:block;text-align:center;text-decoration:none" href="${esc(u)}" target=_blank rel=noopener>▶ مشاهده ویدیو</a>`;
+  return `<p><span class=tag>${esc(v.k)}</span> <b>${esc(v.t)}</b></p>${b}`;
 }
 function pick(k,j){sel[k]=j;document.querySelectorAll(`[id^=o${k}_]`).forEach(e=>e.classList.remove('on'));$(`#o${k}_${j}`).classList.add('on')}
 async function saveP(i,patch){
@@ -124,11 +162,12 @@ async function grade(i){
 }
 async function monitor(){
   const n=cur.topics.length||1;
-  const[s,g]=await Promise.all([sb.from('profiles').select('*').eq('role','student'),sb.from('progress').select('*').eq('course_id',cur.id)]);
+  const en=await sb.from('enrollments').select('user_id').eq('course_id',cur.id),ids=(en.data||[]).map(x=>x.user_id);
+  const[s,g]=ids.length?await Promise.all([sb.from('profiles').select('*').in('id',ids),sb.from('progress').select('*').eq('course_id',cur.id)]):[{data:[]},{data:[]}];
   A.innerHTML=hdr('مانیتورینگ: '+esc(cur.title),`openCourse('${cur.id}')`)+
   ((s.data||[]).map(u=>{const ps=(g.data||[]).filter(p=>p.user_id==u.id),done=ps.filter(p=>p.done).length,qs=ps.filter(p=>p.quiz_score!=null).map(p=>p.quiz_score),
    avg=qs.length?Math.round(qs.reduce((a,b)=>a+b,0)/qs.length):0;
    return `<div class=card><h3>${esc(u.full_name)}</h3><a class=muted href="tel:${esc(u.phone)}">${esc(u.phone)}</a>
    <p class=muted>تمرین‌ها: ${fa(done)} از ${fa(n)}</p><div class=bar><i style="width:${done/n*100}%"></i></div>
-   <p class=muted>میانگین کویز: ${fa(avg)}٪ (${fa(qs.length)} کویز)</p></div>`}).join('')||'<div class=card>هنوز شرکت‌کننده‌ای ثبت‌نام نکرده</div>');
+   <p class=muted>میانگین کویز: ${fa(avg)}٪ (${fa(qs.length)} کویز)</p></div>`}).join('')||'<div class=card>هنوز کسی با کد وارد این دوره نشده</div>');
 }
