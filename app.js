@@ -14,7 +14,7 @@ async function leave(){const p=flush.map(f=>{try{return f()}catch(e){}});flush=[
 async function boot(){const{data:{session}}=await sb.auth.getSession();session?loadMe(session.user.id):authView()}
 async function loadMe(uid){
   const{data}=await sb.from('profiles').select('*').eq('id',uid).single();
-  me={uid,name:data?.full_name,phone:data?.phone,role:data?.role||'student',avatar:data?.avatar};home();
+  me={uid,name:data?.full_name,phone:data?.phone,role:data?.role||'student',avatar:data?.avatar};await home();pendingImage();
 }
 async function logout(){await leave();await sb.auth.signOut();me=null;authView()}
 boot();
@@ -67,6 +67,7 @@ let busy=false;
 function imgBox(){return `<div class=row style="margin:6px 0"><button type=button class="btn bl sm" data-pick=g>🖼 گالری</button><button type=button class="btn bl sm" data-pick=f>📁 فایل‌ها</button><button type=button class="btn bl sm" data-pick=c>📷 دوربین</button></div>
 <p class=muted style="margin:4px 0">اگر دکمه‌های بالا پنجره باز نکردند، یکی از این سه راه:</p>
 <div class=row style="margin:6px 0"><button type=button class="btn or sm" data-act=cam>🎥 دوربین داخل اپ</button><button type=button class="btn or sm" data-act=mk>🎨 ساخت لوگو</button><button type=button class="btn or sm" data-act=gh>🐙 گیت‌هاب</button></div>
+<div class=row style="margin:6px 0"><button type=button class="btn or sm" data-act=pg>📄 صفحهٔ آپلود جدا (پیشنهادی)</button></div>
 <input type=file data-in=g accept="image/*" class=hid><input type=file data-in=f class=hid><input type=file data-in=c accept="image/*" capture=environment class=hid><p id=st class=muted></p>`}
 function imgPick(f,size,cb,st){
   const say=t=>{if(st)st.textContent=t};busy=true;say('⏳ در حال پردازش تصویر...');
@@ -84,7 +85,7 @@ function wireImg(m,cb){
   m.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>m.querySelector(`[data-in=${b.dataset.pick}]`).click());
   m.querySelectorAll('[data-in]').forEach(i=>i.onchange=e=>{const f=e.target.files[0];if(f)imgPick(f,256,cb,st)});
   const done=d=>{cb(d);st.textContent='✅ تصویر آماده است؛ ذخیره را بزنید'};
-  m.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>({cam:camSheet,mk:logoMaker,gh:ghSheet})[b.dataset.act](done));
+  m.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>(b.dataset.act=='pg'?()=>{location.href='upload.html'}:({cam:camSheet,mk:logoMaker,gh:ghSheet})[b.dataset.act])(done));
 }
 function camSheet(cb){
   let stream=null,face='user';
@@ -114,8 +115,10 @@ function logoMaker(cb){
 function ghSheet(cb){
   const owner=location.hostname.split('.')[0],repo=location.pathname.split('/')[1]||'',base=location.origin+(repo?'/'+repo:'')+'/';
   const m2=modal(`<h3>آپلود عکس با گیت‌هاب</h3><ol><li>دکمهٔ زیر را بزنید تا صفحهٔ آپلود گیت‌هاب باز شود.</li><li>عکس را انتخاب کنید و <b>Commit changes</b> را بزنید.</li><li>نام دقیق فایل (مثل <span dir=ltr>me.jpg</span>) را اینجا بنویسید و برگردید.</li></ol>
-  <a class="btn bl" style="display:block;text-align:center;text-decoration:none" target=_blank rel=noopener href="https://github.com/${owner}/${repo}/upload/main">باز کردن صفحهٔ آپلود گیت‌هاب</a>
+  <a class="btn bl" style="display:block;text-align:center;text-decoration:none" href="https://github.com/${owner}/${repo}/upload/main">باز کردن صفحهٔ آپلود گیت‌هاب</a>
+  <p class=muted dir=ltr style="word-break:break-all">https://github.com/${owner}/${repo}/upload/main</p><button class="btn or" id=gc>کپی لینک (و باز کردن دستی در مرورگر)</button>
   <input id=gn dir=ltr placeholder="me.jpg"><button class=btn id=gu>ثبت لینک</button><p class=muted>۱ تا ۲ دقیقه بعد از آپلود، عکس نمایش داده می‌شود.</p>`);
+  m2.querySelector('#gc').onclick=()=>navigator.clipboard.writeText(`https://github.com/${owner}/${repo}/upload/main`).then(()=>alert('لینک کپی شد'),()=>alert('کپی نشد؛ لینک را دستی بنویسید'));
   m2.querySelector('#gu').onclick=()=>{const n=m2.querySelector('#gn').value.trim();if(!n)return;cb(base+encodeURIComponent(n));m2.remove()};
 }
 function profileForm(){
@@ -332,3 +335,25 @@ async function doInstall(){
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();dip=e;ib()});
 addEventListener('appinstalled',()=>{dip=null;$('#ib').innerHTML=''});
 ib();
+
+// ---- عکس دریافتی از صفحهٔ آپلود جدا یا «اشتراک‌گذاری» ----
+async function pendingImage(){
+  try{
+    let d=null;
+    if(location.search.includes('shared')){
+      history.replaceState(null,'',location.pathname);
+      const c=await caches.open('shared'),r=await c.match('shared-image');
+      if(r){const b=await r.blob();await c.delete('shared-image');
+        d=await new Promise(res=>imgPick(b,256,res,null))}
+    }
+    if(!d&&localStorage.kelas_pending){d=localStorage.kelas_pending;localStorage.removeItem('kelas_pending')}
+    if(!d)return;
+    if(!T())return alert('فقط مدرس می‌تواند عکس پروفایل و لوگوی دوره را تنظیم کند');
+    const m=modal(`<h3>این عکس برای کجا باشد؟</h3><div style="text-align:center"><img class=logo style="width:110px;height:110px;border-radius:30px" src="${d}"></div>
+    <button class=btn id=sa>📷 عکس پروفایل من</button>${courses.map(c=>`<button class="btn bl" data-c="${c.id}">لوگوی «${esc(c.title)}»</button>`).join('')}`);
+    m.querySelector('#sa').onclick=async()=>{const{error}=await sb.from('profiles').update({avatar:d}).eq('id',me.uid);
+      if(error)return alert('خطا: '+error.message);me.avatar=d;m.remove();home()};
+    m.querySelectorAll('[data-c]').forEach(b=>b.onclick=async()=>{const{error}=await sb.from('courses').update({logo:d}).eq('id',b.dataset.c);
+      if(error)return alert('خطا: '+error.message);m.remove();home()});
+  }catch(e){}
+}

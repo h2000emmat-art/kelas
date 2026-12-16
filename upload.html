@@ -1,0 +1,14 @@
+<!DOCTYPE html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>آپلود عکس</title>
+<style>body{font-family:Tahoma,sans-serif;background:#7FB1FF;margin:0;padding:18px;color:#1d2a55}.c{background:#fff;border-radius:22px;padding:18px;max-width:480px;margin:auto;box-shadow:0 10px 24px rgba(42,79,184,.35)}input{width:100%;padding:14px;margin:10px 0}a{display:block;text-align:center;background:#6564FF;color:#fff;border-radius:14px;padding:14px;margin:10px 0;font-size:16px;text-decoration:none}#log{font-size:12px;color:#556;white-space:pre-wrap;direction:ltr;text-align:left;margin-top:12px}</style></head>
+<body><div class="c"><h3>آپلود عکس از گوشی</h3><p>روی «Choose file» بزنید و عکس را انتخاب کنید.</p>
+<input type="file" id="f"><div style="text-align:center"><canvas id="cv" width="256" height="256" style="width:120px;height:120px;border-radius:24px;display:none"></canvas></div>
+<div id="ok" style="display:none"><a href="./">✅ برگشت به اپ و انتخاب محل عکس</a></div><a href="./" style="background:#8a97b8">بازگشت بدون تغییر</a><div id="log"></div></div>
+<script>
+const $=id=>document.getElementById(id),log=t=>$('log').textContent+=t+'\n';
+try{sessionStorage.n=(+(sessionStorage.n||0))+1;log('page loads: '+sessionStorage.n)}catch(e){}
+$('f').addEventListener('click',()=>log('click'));addEventListener('focus',()=>log('window focus'));
+$('f').addEventListener('change',()=>{const file=$('f').files[0];log('change: '+(file?file.name+' '+file.size+'B '+file.type:'none'));if(!file)return;
+ const r=new FileReader();r.onerror=()=>log('read error');r.onload=()=>{const i=new Image();i.onerror=()=>log('not an image / unsupported');
+  i.onload=()=>{const x=$('cv').getContext('2d'),q=Math.min(i.width,i.height);x.drawImage(i,(i.width-q)/2,(i.height-q)/2,q,q,0,0,256,256);
+   try{localStorage.kelas_pending=$('cv').toDataURL('image/jpeg',.82);$('cv').style.display='block';$('ok').style.display='block';log('saved OK')}catch(e){log('save error '+e.message)}};i.src=r.result};r.readAsDataURL(file)});
+</script></body></html>
