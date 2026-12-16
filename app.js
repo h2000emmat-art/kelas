@@ -63,13 +63,35 @@ async function home(){
 }
 function modal(h){const m=document.createElement('div');m.className='modal';m.innerHTML=`<div>${h}</div>`;
   m.onclick=e=>e.target==m&&m.remove();document.body.appendChild(m);return m}
+let busy=false;
+function imgBox(){return `<div class=row style="margin:6px 0"><button type=button class="btn bl sm" data-pick=g>🖼 گالری</button><button type=button class="btn bl sm" data-pick=f>📁 فایل‌ها</button><button type=button class="btn bl sm" data-pick=c>📷 دوربین</button></div>
+<input type=file data-in=g accept="image/*" class=hid><input type=file data-in=f class=hid><input type=file data-in=c accept="image/*" capture=environment class=hid><p id=st class=muted></p>`}
+function imgPick(f,size,cb,st){
+  const say=t=>{if(st)st.textContent=t};busy=true;say('⏳ در حال پردازش تصویر...');
+  const r=new FileReader();
+  r.onerror=()=>{busy=false;say('❌ فایل خوانده نشد')};
+  r.onload=()=>{const i=new Image();
+    i.onload=()=>{try{const c=document.createElement('canvas');c.width=c.height=size;const x=c.getContext('2d'),q=Math.min(i.width,i.height);
+      x.drawImage(i,(i.width-q)/2,(i.height-q)/2,q,q,0,0,size,size);cb(c.toDataURL('image/jpeg',.82));say('✅ تصویر آماده است؛ ذخیره را بزنید')}catch(e){say('❌ '+e.message)}busy=false};
+    i.onerror=()=>{busy=false;say('❌ این فایل تصویر نیست یا فرمتش پشتیبانی نمی‌شود (JPG یا PNG انتخاب کنید)')};
+    i.src=r.result};
+  r.readAsDataURL(f);
+}
+function wireImg(m,cb){
+  const st=m.querySelector('#st');
+  m.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>m.querySelector(`[data-in=${b.dataset.pick}]`).click());
+  m.querySelectorAll('[data-in]').forEach(i=>i.onchange=e=>{const f=e.target.files[0];if(f)imgPick(f,256,cb,st)});
+}
 function profileForm(){
+  let data=null;busy=false;
   const m=modal(`<h3>عکس پروفایل مدرس</h3><div style="text-align:center"><img id=pp class=logo style="width:110px;height:110px;border-radius:30px" ${imgSrc(me.avatar)}></div>
-  <p class=muted>لینک مستقیم عکس را وارد کنید.</p><input id=pu dir=ltr placeholder="https://..." value="${esc(me.avatar||'')}"><button class=btn id=ps>ذخیره</button>`);
-  const pu=m.querySelector('#pu');pu.oninput=()=>m.querySelector('#pp').src=pu.value.trim()||'logo.svg';
-  m.querySelector('#ps').onclick=async()=>{const u=pu.value.trim();if(!okUrl(u))return alert('لینک باید با https:// شروع شود');
-    const{error}=await sb.from('profiles').update({avatar:u||null}).eq('id',me.uid);
-    if(error)return alert('خطا: '+error.message);me.avatar=u||null;m.remove();home()};
+  ${imgBox()}<p class=muted>یا لینک عکس را بنویسید:</p><input id=pu dir=ltr placeholder="https://..." value="${esc(/^https?:/.test(me.avatar||'')?me.avatar:'')}"><button class=btn id=ps>ذخیره</button>`);
+  const pu=m.querySelector('#pu');
+  wireImg(m,d=>{data=d;m.querySelector('#pp').src=d});
+  pu.oninput=()=>{data=null;m.querySelector('#pp').src=pu.value.trim()||'logo.svg'};
+  m.querySelector('#ps').onclick=async()=>{if(busy)return;const v=data||pu.value.trim();if(!data&&!okUrl(v))return alert('لینک باید با https:// شروع شود');
+    const{error}=await sb.from('profiles').update({avatar:v||null}).eq('id',me.uid);
+    if(error)return alert('خطا: '+error.message);me.avatar=v||null;m.remove();home()};
 }
 function joinForm(){
   const m=modal(`<h3>ورود به دوره</h3><p class=muted>کد اختصاصی دوره را که مدرس به شما داده وارد کنید.</p>
@@ -80,14 +102,17 @@ function joinForm(){
     m.remove();home()};
 }
 function courseForm(id){
-  const c=id?courses.find(x=>x.id==id):null;
+  const c=id?courses.find(x=>x.id==id):null;let data=null;busy=false;
   const m=modal(`<h3>${c?'ویرایش دوره':'دوره جدید'}</h3><input id=ct placeholder="نام دوره" value="${esc(c?.title||'')}">
   <div style="text-align:center"><img id=lp class=logo style="width:90px;height:90px" ${imgSrc(c?.logo)}></div>
-  <input id=cl dir=ltr placeholder="لینک لوگوی دوره (https://...)" value="${esc(c?.logo||'')}">
+  ${imgBox()}<p class=muted>یا لینک لوگو را بنویسید:</p><input id=cl dir=ltr placeholder="https://..." value="${esc(/^https?:/.test(c?.logo||'')?c.logo:'')}">
   <button class=btn id=cs>${c?'ذخیره تغییرات':'ساخت دوره و کد ورود'}</button>${c?'<button class="btn or" id=cd>🗑 حذف دوره</button>':''}`);
-  const cl=m.querySelector('#cl');cl.oninput=()=>m.querySelector('#lp').src=cl.value.trim()||'logo.svg';
-  m.querySelector('#cs').onclick=async()=>{const t=m.querySelector('#ct').value.trim(),l=cl.value.trim();if(!t)return;
-    if(!okUrl(l))return alert('لینک باید با https:// شروع شود');
+  const cl=m.querySelector('#cl');
+  wireImg(m,d=>{data=d;m.querySelector('#lp').src=d});
+  cl.oninput=()=>{data=null;m.querySelector('#lp').src=cl.value.trim()||'logo.svg'};
+  m.querySelector('#cs').onclick=async()=>{if(busy)return;const t=m.querySelector('#ct').value.trim();if(!t)return;
+    const l=data||cl.value.trim()||(c&&!cl.value.trim()&&!data?c.logo:'');
+    if(!data&&cl.value.trim()&&!okUrl(l))return alert('لینک باید با https:// شروع شود');
     const p={title:t,logo:l||null};
     const{error}=await(c?sb.from('courses').update(p).eq('id',c.id):sb.from('courses').insert(p));
     if(error)return alert('خطا: '+error.message);m.remove();home()};
@@ -253,3 +278,21 @@ function studentDetail(uid){
     const qz=t.quiz?.length?`<p>${p.quiz_score!=null?'🏆 نمره کویز: ٪'+fa(p.quiz_score):'⬜ کویز انجام نشده'}</p>`:'';
     return `<div class=card><h3>جلسه ${fa(i+1)}: ${esc(t.title)}</h3>${vids}${ex}${qz}</div>`}).join('');
 }
+
+// ---- اعلان نصب ----
+let dip=null;
+const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+function ib(){
+  const el=$('#ib');if(!el)return;let hide=false;try{hide=Date.now()<+localStorage.ibx}catch(e){}
+  el.innerHTML=(standalone()||hide)?'':`<div class=ibn><span>📲 «کلاس من» را روی گوشی نصب کنید</span><button class="btn sm or" onclick="doInstall()">نصب</button><button class=x onclick="ibClose()">✕</button></div>`;
+}
+function ibClose(){try{localStorage.ibx=Date.now()+864e5}catch(e){}ib()}
+async function doInstall(){
+  if(dip){dip.prompt();const r=await dip.userChoice;dip=null;if(r.outcome=='accepted')$('#ib').innerHTML='';return}
+  const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
+  modal(`<h3>نصب اپلیکیشن</h3>${ios?`<p>در مرورگر <b>Safari</b> دکمهٔ اشتراک‌گذاری (مربع با فلش رو به بالا) را بزنید، سپس <b>Add to Home Screen</b> را انتخاب کنید.</p>`
+   :`<p>در مرورگر <b>Chrome</b> منوی ⋮ (بالا) را باز کنید و <b>Install app</b> یا <b>Add to Home screen</b> را بزنید.</p><p class=muted>اگر این گزینه را ندیدید، سایت را با Chrome باز کنید.</p>`}<button class=btn onclick="this.closest('.modal').remove()">متوجه شدم</button>`);
+}
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();dip=e;ib()});
+addEventListener('appinstalled',()=>{dip=null;$('#ib').innerHTML=''});
+ib();
