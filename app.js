@@ -46,29 +46,47 @@ async function submitAuth(){
   loadMe(r.data.user.id);
 }
 function hdr(t,back){return back?`<button class=back onclick="${back}">→ بازگشت</button><div class=top><h2>${t}</h2></div>`:
-  `<div class=top><img ${imgSrc(T()?me.avatar:null)} ${T()?'onclick="profileForm()"':''}><h2>${t}</h2><button class="btn sm" onclick="logout()">خروج</button></div>`}
+  `<div class=top><img ${imgSrc(me.avatar)} onclick="profileForm()"><h2>${t}</h2><button class="btn sm" onclick="logout()">خروج</button></div>`}
 async function load(){
   const[c,t]=await Promise.all([sb.from('courses').select('*').order('created_at',{ascending:false}),sb.from('topics').select('*').order('position')]);
   courses=(c.data||[]).map(x=>({...x,topics:(t.data||[]).filter(y=>y.course_id==x.id)}));
   cnt={};if(T()){const e=await sb.from('enrollments').select('course_id');(e.data||[]).forEach(x=>cnt[x.course_id]=(cnt[x.course_id]||0)+1)}
 }
-async function home(){
-  await leave();await load();$('#nav').innerHTML='';
-  A.innerHTML=hdr(`سلام ${esc(me.name||'استاد')} 👋`)+
-  (T()?`<button class="btn or" onclick="courseForm()">＋ دوره جدید</button><button class="btn bl" onclick="profileForm()">📷 عکس پروفایل من (لینک)</button>`:`<button class="btn or" onclick="joinForm()">🔑 ورود به دوره با کد</button>`)+
-  (courses.map(c=>`<div class="card tap row" onclick="openCourse('${c.id}')">
+let catFilter='';
+const catsOf=()=>[...new Set(courses.map(c=>c.category).filter(Boolean))];
+async function home(){await leave();await load();renderHome()}
+function setCat(c){catFilter=c;renderHome()}
+function courseCard(c){return `<div class="card tap row" onclick="openCourse('${c.id}')">
    <img class=logo ${imgSrc(c.logo)}><div style="flex:3"><h3>${esc(c.title)}</h3>
-   <span class=tag>${fa(c.topics.length)} جلسه</span> ${T()?`<span class=tag>👥 ${fa(cnt[c.id]||0)} نفر</span> <span class=tag dir=ltr>🔑 ${esc(c.code)}</span>`:''}</div>
-   ${T()?`<button class="btn sm or" style="flex:none" onclick="event.stopPropagation();courseForm('${c.id}')">✎</button>`:''}</div>`).join('')||`<div class=card>${T()?'هنوز دوره‌ای نساخته‌اید':'هنوز وارد دوره‌ای نشده‌اید. کد دوره را از مدرس بگیرید و دکمهٔ بالا را بزنید.'}</div>`);
+   <span class=tag>${fa(c.topics.length)} جلسه</span> ${c.category?`<span class=tag>🏷 ${esc(c.category)}</span> `:''}${T()?`<span class=tag>👥 ${fa(cnt[c.id]||0)} نفر</span> <span class=tag dir=ltr>🔑 ${esc(c.code)}</span>`:''}</div>
+   ${T()?`<button class="btn sm or" style="flex:none" onclick="event.stopPropagation();courseForm('${c.id}')">✎</button>`:''}</div>`}
+function renderHome(){
+  $('#nav').innerHTML='';
+  const cats=catsOf();if(catFilter&&!cats.includes(catFilter))catFilter='';
+  const list=catFilter?courses.filter(c=>c.category==catFilter):courses;
+  const empty=`<div class=card>${T()?'هنوز دوره‌ای نساخته‌اید':'هنوز وارد دوره‌ای نشده‌اید. کد دوره را از مدرس بگیرید و دکمهٔ بالا را بزنید.'}</div>`;
+  let body;
+  if(!list.length)body=empty;
+  else if(!catFilter&&cats.length)body=[...cats,''].map(g=>{const l=list.filter(c=>(c.category||'')==g);return l.length?`<h3 style="color:#fff;margin:16px 4px 0;text-shadow:0 2px 0 rgba(0,0,0,.15)">${esc(g||'بدون دسته')}</h3>`+l.map(courseCard).join(''):''}).join('');
+  else body=list.map(courseCard).join('');
+  A.innerHTML=hdr(`سلام ${esc(me.name||'استاد')} 👋`)+
+  (T()?`<button class="btn or" onclick="courseForm()">＋ دوره جدید</button>`:`<button class="btn or" onclick="joinForm()">🔑 ورود به دوره با کد</button>`)+
+  `<button class="btn bl" onclick="profileForm()">📷 عکس پروفایل من</button>`+
+  (cats.length?`<div class=chips><button class="chip ${!catFilter?'on':''}" onclick="setCat('')">همه</button>${cats.map(c=>`<button class="chip ${catFilter==c?'on':''}" data-c="${esc(c)}" onclick="setCat(this.dataset.c)">${esc(c)}</button>`).join('')}</div>`:'')+
+  (T()&&cats.length?`<button class="btn sm" style="width:auto" onclick="catsForm()">🏷 مدیریت دسته‌ها</button>`:'')+body;
+}
+function catsForm(){
+  const m=modal(`<h3>مدیریت دسته‌ها</h3>${catsOf().map(c=>`<div class=row style="margin:6px 0"><input value="${esc(c)}" data-o="${esc(c)}"><button class="btn sm bl" style="flex:none" data-r="${esc(c)}">ذخیره</button><button class="btn sm or" style="flex:none" data-d="${esc(c)}">حذف</button></div>`).join('')}
+  <p class=muted>نام دسته را عوض کنید و «ذخیره» بزنید؛ در همهٔ دوره‌های آن دسته اعمال می‌شود. «حذف» فقط دسته را از دوره‌ها برمی‌دارد. دستهٔ جدید را هنگام ساخت یا ویرایش دوره می‌نویسید.</p>`);
+  m.querySelectorAll('[data-r]').forEach(b=>b.onclick=async()=>{const nw=b.parentNode.querySelector('input').value.trim();
+    const{error}=await sb.from('courses').update({category:nw||null}).eq('category',b.dataset.r);if(error)return alert('خطا: '+error.message);m.remove();home()});
+  m.querySelectorAll('[data-d]').forEach(b=>b.onclick=async()=>{if(!confirm('این دسته از همهٔ دوره‌ها برداشته شود؟'))return;
+    const{error}=await sb.from('courses').update({category:null}).eq('category',b.dataset.d);if(error)return alert('خطا: '+error.message);m.remove();home()});
 }
 function modal(h){const m=document.createElement('div');m.className='modal';m.innerHTML=`<div>${h}</div>`;
   m.onclick=e=>e.target==m&&m.remove();document.body.appendChild(m);return m}
 let busy=false;
-function imgBox(){return `<div class=row style="margin:6px 0"><button type=button class="btn bl sm" data-pick=g>🖼 گالری</button><button type=button class="btn bl sm" data-pick=f>📁 فایل‌ها</button><button type=button class="btn bl sm" data-pick=c>📷 دوربین</button></div>
-<p class=muted style="margin:4px 0">اگر دکمه‌های بالا پنجره باز نکردند، یکی از این سه راه:</p>
-<div class=row style="margin:6px 0"><button type=button class="btn or sm" data-act=cam>🎥 دوربین داخل اپ</button><button type=button class="btn or sm" data-act=mk>🎨 ساخت لوگو</button><button type=button class="btn or sm" data-act=gh>🐙 گیت‌هاب</button></div>
-<div class=row style="margin:6px 0"><button type=button class="btn or sm" data-act=pg>📄 صفحهٔ آپلود جدا (پیشنهادی)</button></div>
-<input type=file data-in=g accept="image/*" class=hid><input type=file data-in=f class=hid><input type=file data-in=c accept="image/*" capture=environment class=hid><p id=st class=muted></p>`}
+function imgBox(){return `<div class=row style="margin:6px 0"><button type=button class="btn or sm" data-act=pg>📄 صفحهٔ آپلود جدا</button><button type=button class="btn or sm" data-act=cam>🎥 دوربین</button></div><p id=st class=muted></p>`}
 function imgPick(f,size,cb,st){
   const say=t=>{if(st)st.textContent=t};busy=true;say('⏳ در حال پردازش تصویر...');
   const r=new FileReader();
@@ -82,10 +100,8 @@ function imgPick(f,size,cb,st){
 }
 function wireImg(m,cb){
   const st=m.querySelector('#st');
-  m.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>m.querySelector(`[data-in=${b.dataset.pick}]`).click());
-  m.querySelectorAll('[data-in]').forEach(i=>i.onchange=e=>{const f=e.target.files[0];if(f)imgPick(f,256,cb,st)});
   const done=d=>{cb(d);st.textContent='✅ تصویر آماده است؛ ذخیره را بزنید'};
-  m.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>(b.dataset.act=='pg'?()=>{location.href='upload.html'}:({cam:camSheet,mk:logoMaker,gh:ghSheet})[b.dataset.act])(done));
+  m.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>b.dataset.act=='pg'?(location.href='upload.html'):camSheet(done));
 }
 function camSheet(cb){
   let stream=null,face='user';
@@ -100,30 +116,9 @@ function camSheet(cb){
     const q=Math.min(v.videoWidth,v.videoHeight);c.getContext('2d').drawImage(v,(v.videoWidth-q)/2,(v.videoHeight-q)/2,q,q,0,0,256,256);cb(c.toDataURL('image/jpeg',.82));close()};
   start();
 }
-function logoMaker(cb){
-  let col='#3F6FE0';const cols=['#3F6FE0','#6564FF','#FFB52E','#1fa971','#e0556a','#2a4fb8'];
-  const m2=modal(`<h3>ساخت لوگو</h3><div style="text-align:center"><canvas id=lc width=256 height=256 style="width:140px;height:140px;border-radius:30px"></canvas></div>
-  <input id=lt placeholder="حرف یا ایموجی (حداکثر ۳)" maxlength=6 value="ک"><div class=row style="margin:8px 0">${cols.map(c=>`<button type=button data-c="${c}" style="flex:none;width:38px;height:38px;border-radius:50%;border:3px solid #fff;background:${c};box-shadow:0 3px 8px rgba(0,0,0,.3)"></button>`).join('')}</div>
-  <button class=btn id=lu>استفاده از این لوگو</button>`);
-  const cv=m2.querySelector('#lc'),x=cv.getContext('2d'),inp=m2.querySelector('#lt');
-  const draw=async()=>{try{await document.fonts.load('900 100px C')}catch(e){}
-    x.fillStyle=col;x.fillRect(0,0,256,256);const g=x.createLinearGradient(0,0,0,256);g.addColorStop(0,'rgba(255,255,255,.35)');g.addColorStop(1,'rgba(0,0,0,.18)');x.fillStyle=g;x.fillRect(0,0,256,256);
-    const t=inp.value.trim()||'ک';x.fillStyle='#fff';x.textAlign='center';x.textBaseline='middle';x.font=`900 ${[...t].length>2?78:108}px C,sans-serif`;x.fillText(t,128,136)};
-  inp.oninput=draw;m2.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{col=b.dataset.c;draw()});
-  m2.querySelector('#lu').onclick=()=>{cb(cv.toDataURL('image/jpeg',.85));m2.remove()};draw();
-}
-function ghSheet(cb){
-  const owner=location.hostname.split('.')[0],repo=location.pathname.split('/')[1]||'',base=location.origin+(repo?'/'+repo:'')+'/';
-  const m2=modal(`<h3>آپلود عکس با گیت‌هاب</h3><ol><li>دکمهٔ زیر را بزنید تا صفحهٔ آپلود گیت‌هاب باز شود.</li><li>عکس را انتخاب کنید و <b>Commit changes</b> را بزنید.</li><li>نام دقیق فایل (مثل <span dir=ltr>me.jpg</span>) را اینجا بنویسید و برگردید.</li></ol>
-  <a class="btn bl" style="display:block;text-align:center;text-decoration:none" href="https://github.com/${owner}/${repo}/upload/main">باز کردن صفحهٔ آپلود گیت‌هاب</a>
-  <p class=muted dir=ltr style="word-break:break-all">https://github.com/${owner}/${repo}/upload/main</p><button class="btn or" id=gc>کپی لینک (و باز کردن دستی در مرورگر)</button>
-  <input id=gn dir=ltr placeholder="me.jpg"><button class=btn id=gu>ثبت لینک</button><p class=muted>۱ تا ۲ دقیقه بعد از آپلود، عکس نمایش داده می‌شود.</p>`);
-  m2.querySelector('#gc').onclick=()=>navigator.clipboard.writeText(`https://github.com/${owner}/${repo}/upload/main`).then(()=>alert('لینک کپی شد'),()=>alert('کپی نشد؛ لینک را دستی بنویسید'));
-  m2.querySelector('#gu').onclick=()=>{const n=m2.querySelector('#gn').value.trim();if(!n)return;cb(base+encodeURIComponent(n));m2.remove()};
-}
 function profileForm(){
   let data=null;busy=false;
-  const m=modal(`<h3>عکس پروفایل مدرس</h3><div style="text-align:center"><img id=pp class=logo style="width:110px;height:110px;border-radius:30px" ${imgSrc(me.avatar)}></div>
+  const m=modal(`<h3>عکس پروفایل</h3><div style="text-align:center"><img id=pp class=logo style="width:110px;height:110px;border-radius:30px" ${imgSrc(me.avatar)}></div>
   ${imgBox()}<p class=muted>یا لینک عکس را بنویسید:</p><input id=pu dir=ltr placeholder="https://..." value="${esc(/^https?:/.test(me.avatar||'')?me.avatar:'')}"><button class=btn id=ps>ذخیره</button>`);
   const pu=m.querySelector('#pu');
   wireImg(m,d=>{data=d;m.querySelector('#pp').src=d});
@@ -143,16 +138,17 @@ function joinForm(){
 function courseForm(id){
   const c=id?courses.find(x=>x.id==id):null;let data=null;busy=false;
   const m=modal(`<h3>${c?'ویرایش دوره':'دوره جدید'}</h3><input id=ct placeholder="نام دوره" value="${esc(c?.title||'')}">
+  <input id=cc list=cl placeholder="دسته‌بندی (مثلاً تربیتی، مهارتی، تاریخی)" value="${esc(c?.category||'')}"><datalist id=cl>${catsOf().map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
   <div style="text-align:center"><img id=lp class=logo style="width:90px;height:90px" ${imgSrc(c?.logo)}></div>
-  ${imgBox()}<p class=muted>یا لینک لوگو را بنویسید:</p><input id=cl dir=ltr placeholder="https://..." value="${esc(/^https?:/.test(c?.logo||'')?c.logo:'')}">
+  ${imgBox()}<p class=muted>یا لینک لوگو را بنویسید:</p><input id=cl2 dir=ltr placeholder="https://..." value="${esc(/^https?:/.test(c?.logo||'')?c.logo:'')}">
   <button class=btn id=cs>${c?'ذخیره تغییرات':'ساخت دوره و کد ورود'}</button>${c?'<button class="btn or" id=cd>🗑 حذف دوره</button>':''}`);
-  const cl=m.querySelector('#cl');
+  const cl=m.querySelector('#cl2');
   wireImg(m,d=>{data=d;m.querySelector('#lp').src=d});
   cl.oninput=()=>{data=null;m.querySelector('#lp').src=cl.value.trim()||'logo.svg'};
   m.querySelector('#cs').onclick=async()=>{if(busy)return;const t=m.querySelector('#ct').value.trim();if(!t)return;
     const l=data||cl.value.trim()||(c&&!cl.value.trim()&&!data?c.logo:'');
     if(!data&&cl.value.trim()&&!okUrl(l))return alert('لینک باید با https:// شروع شود');
-    const p={title:t,logo:l||null};
+    const p={title:t,logo:l||null,category:m.querySelector('#cc').value.trim()||null};
     const{error}=await(c?sb.from('courses').update(p).eq('id',c.id):sb.from('courses').insert(p));
     if(error)return alert('خطا: '+error.message);m.remove();home()};
   if(c)m.querySelector('#cd').onclick=async()=>{if(!confirm('این دوره با همهٔ جلسه‌ها و اطلاعات شاگردان حذف شود؟'))return;
@@ -303,8 +299,8 @@ async function monitor(){
   const rk=[...rows].sort((a,b)=>(b.st.qavg??-1)-(a.st.qavg??-1)||(b.st.tickD+b.st.noteD)-(a.st.tickD+a.st.noteD));
   A.innerHTML=hdr('مانیتورینگ: '+esc(cur.title),`openCourse('${cur.id}')`)+
   `<div class=card><h3>👥 ${fa(rows.length)} شرکت‌کننده در این دوره</h3></div>`+
-  (rows.length?`<div class=card><h3>🏆 رده‌بندی بهترین شاگردان</h3>${rk.map((r,j)=>`<div class=rank onclick="studentDetail('${r.u.id}')"><b>${['🥇','🥈','🥉'][j]||fa(j+1)}</b><div style="flex:1">${esc(r.u.full_name)}</div><span class=tag>${r.st.qavg==null?'بدون کویز':'٪'+fa(r.st.qavg)}</span></div>`).join('')}</div>`:'')+
-  (rows.map(r=>`<div class="card tap" onclick="studentDetail('${r.u.id}')"><h3>${esc(r.u.full_name)}</h3><a class=muted href="tel:${esc(r.u.phone)}" onclick="event.stopPropagation()">${esc(r.u.phone)}</a>${sumHtml(r.st)}<span class=muted>برای دیدن جزئیات و یادداشت‌ها بزنید ›</span></div>`).join('')||'<div class=card>هنوز کسی با کد وارد این دوره نشده</div>');
+  (rows.length?`<div class=card><h3>🏆 رده‌بندی بهترین شاگردان</h3>${rk.map((r,j)=>`<div class=rank onclick="studentDetail('${r.u.id}')"><b>${['🥇','🥈','🥉'][j]||fa(j+1)}</b><img class=logo style="width:36px;height:36px;border-radius:50%;flex:none" ${imgSrc(r.u.avatar)}><div style="flex:1">${esc(r.u.full_name)}</div><span class=tag>${r.st.qavg==null?'بدون کویز':'٪'+fa(r.st.qavg)}</span></div>`).join('')}</div>`:'')+
+  (rows.map(r=>`<div class="card tap" onclick="studentDetail('${r.u.id}')"><div class=row><img class=logo style="border-radius:50%;flex:none" ${imgSrc(r.u.avatar)}><div style="flex:4"><h3>${esc(r.u.full_name)}</h3><a class=muted href="tel:${esc(r.u.phone)}" onclick="event.stopPropagation()">${esc(r.u.phone)}</a></div></div>${sumHtml(r.st)}<span class=muted>برای دیدن جزئیات و یادداشت‌ها بزنید ›</span></div>`).join('')||'<div class=card>هنوز کسی با کد وارد این دوره نشده</div>');
 }
 function studentDetail(uid){
   const u=mon.users.find(x=>x.id==uid),ps=mon.prog.filter(p=>p.user_id==uid),st=statsOf(ps);
@@ -348,9 +344,8 @@ async function pendingImage(){
     }
     if(!d&&localStorage.kelas_pending){d=localStorage.kelas_pending;localStorage.removeItem('kelas_pending')}
     if(!d)return;
-    if(!T())return alert('فقط مدرس می‌تواند عکس پروفایل و لوگوی دوره را تنظیم کند');
-    const m=modal(`<h3>این عکس برای کجا باشد؟</h3><div style="text-align:center"><img class=logo style="width:110px;height:110px;border-radius:30px" src="${d}"></div>
-    <button class=btn id=sa>📷 عکس پروفایل من</button>${courses.map(c=>`<button class="btn bl" data-c="${c.id}">لوگوی «${esc(c.title)}»</button>`).join('')}`);
+        const m=modal(`<h3>این عکس برای کجا باشد؟</h3><div style="text-align:center"><img class=logo style="width:110px;height:110px;border-radius:30px" src="${d}"></div>
+    <button class=btn id=sa>📷 عکس پروفایل من</button>${T()?courses.map(c=>`<button class="btn bl" data-c="${c.id}">لوگوی «${esc(c.title)}»</button>`).join(''):''}`);
     m.querySelector('#sa').onclick=async()=>{const{error}=await sb.from('profiles').update({avatar:d}).eq('id',me.uid);
       if(error)return alert('خطا: '+error.message);me.avatar=d;m.remove();home()};
     m.querySelectorAll('[data-c]').forEach(b=>b.onclick=async()=>{const{error}=await sb.from('courses').update({logo:d}).eq('id',b.dataset.c);
