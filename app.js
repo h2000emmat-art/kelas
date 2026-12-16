@@ -21,7 +21,7 @@ boot();
 
 function authView(){
   $('#nav').innerHTML='';
-  A.innerHTML=`<img class="hero" src="hero.jpg"><div class="card">
+  A.innerHTML=`<img class="hero" src="hero.svg"><div class="card">
   <div class="tabs"><button class="btn ${mode=='login'?'act':''}" onclick="mode='login';authView()">ورود</button>
   <button class="btn bl ${mode=='reg'?'act':''}" onclick="mode='reg';authView()">ثبت‌نام</button></div>
   ${mode=='reg'?`<input id=fn placeholder="نام"><input id=ln placeholder="نام خانوادگی">
@@ -65,6 +65,8 @@ function modal(h){const m=document.createElement('div');m.className='modal';m.in
   m.onclick=e=>e.target==m&&m.remove();document.body.appendChild(m);return m}
 let busy=false;
 function imgBox(){return `<div class=row style="margin:6px 0"><button type=button class="btn bl sm" data-pick=g>🖼 گالری</button><button type=button class="btn bl sm" data-pick=f>📁 فایل‌ها</button><button type=button class="btn bl sm" data-pick=c>📷 دوربین</button></div>
+<p class=muted style="margin:4px 0">اگر دکمه‌های بالا پنجره باز نکردند، یکی از این سه راه:</p>
+<div class=row style="margin:6px 0"><button type=button class="btn or sm" data-act=cam>🎥 دوربین داخل اپ</button><button type=button class="btn or sm" data-act=mk>🎨 ساخت لوگو</button><button type=button class="btn or sm" data-act=gh>🐙 گیت‌هاب</button></div>
 <input type=file data-in=g accept="image/*" class=hid><input type=file data-in=f class=hid><input type=file data-in=c accept="image/*" capture=environment class=hid><p id=st class=muted></p>`}
 function imgPick(f,size,cb,st){
   const say=t=>{if(st)st.textContent=t};busy=true;say('⏳ در حال پردازش تصویر...');
@@ -81,6 +83,40 @@ function wireImg(m,cb){
   const st=m.querySelector('#st');
   m.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>m.querySelector(`[data-in=${b.dataset.pick}]`).click());
   m.querySelectorAll('[data-in]').forEach(i=>i.onchange=e=>{const f=e.target.files[0];if(f)imgPick(f,256,cb,st)});
+  const done=d=>{cb(d);st.textContent='✅ تصویر آماده است؛ ذخیره را بزنید'};
+  m.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>({cam:camSheet,mk:logoMaker,gh:ghSheet})[b.dataset.act](done));
+}
+function camSheet(cb){
+  let stream=null,face='user';
+  const m2=modal(`<h3>دوربین</h3><video id=cv playsinline autoplay muted style="width:100%;border-radius:18px;background:#000"></video><p id=ce class=muted></p>
+  <button class=btn id=cx>📸 عکس بگیر</button><button class="btn bl" id=cf>🔄 تعویض دوربین</button>`);
+  const stop=()=>stream&&stream.getTracks().forEach(t=>t.stop()),close=()=>{stop();m2.remove()};
+  m2.onclick=e=>e.target==m2&&close();
+  const start=async()=>{try{stop();stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:face},audio:false});m2.querySelector('#cv').srcObject=stream;m2.querySelector('#ce').textContent=''}
+    catch(e){m2.querySelector('#ce').textContent='❌ دوربین باز نشد ('+(e.name||'')+'). در تنظیمات Chrome برای این سایت اجازهٔ دوربین را بدهید.'}};
+  m2.querySelector('#cf').onclick=()=>{face=face=='user'?'environment':'user';start()};
+  m2.querySelector('#cx').onclick=()=>{const v=m2.querySelector('#cv');if(!v.videoWidth)return;const c=document.createElement('canvas');c.width=c.height=256;
+    const q=Math.min(v.videoWidth,v.videoHeight);c.getContext('2d').drawImage(v,(v.videoWidth-q)/2,(v.videoHeight-q)/2,q,q,0,0,256,256);cb(c.toDataURL('image/jpeg',.82));close()};
+  start();
+}
+function logoMaker(cb){
+  let col='#3F6FE0';const cols=['#3F6FE0','#6564FF','#FFB52E','#1fa971','#e0556a','#2a4fb8'];
+  const m2=modal(`<h3>ساخت لوگو</h3><div style="text-align:center"><canvas id=lc width=256 height=256 style="width:140px;height:140px;border-radius:30px"></canvas></div>
+  <input id=lt placeholder="حرف یا ایموجی (حداکثر ۳)" maxlength=6 value="ک"><div class=row style="margin:8px 0">${cols.map(c=>`<button type=button data-c="${c}" style="flex:none;width:38px;height:38px;border-radius:50%;border:3px solid #fff;background:${c};box-shadow:0 3px 8px rgba(0,0,0,.3)"></button>`).join('')}</div>
+  <button class=btn id=lu>استفاده از این لوگو</button>`);
+  const cv=m2.querySelector('#lc'),x=cv.getContext('2d'),inp=m2.querySelector('#lt');
+  const draw=async()=>{try{await document.fonts.load('900 100px C')}catch(e){}
+    x.fillStyle=col;x.fillRect(0,0,256,256);const g=x.createLinearGradient(0,0,0,256);g.addColorStop(0,'rgba(255,255,255,.35)');g.addColorStop(1,'rgba(0,0,0,.18)');x.fillStyle=g;x.fillRect(0,0,256,256);
+    const t=inp.value.trim()||'ک';x.fillStyle='#fff';x.textAlign='center';x.textBaseline='middle';x.font=`900 ${[...t].length>2?78:108}px C,sans-serif`;x.fillText(t,128,136)};
+  inp.oninput=draw;m2.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{col=b.dataset.c;draw()});
+  m2.querySelector('#lu').onclick=()=>{cb(cv.toDataURL('image/jpeg',.85));m2.remove()};draw();
+}
+function ghSheet(cb){
+  const owner=location.hostname.split('.')[0],repo=location.pathname.split('/')[1]||'',base=location.origin+(repo?'/'+repo:'')+'/';
+  const m2=modal(`<h3>آپلود عکس با گیت‌هاب</h3><ol><li>دکمهٔ زیر را بزنید تا صفحهٔ آپلود گیت‌هاب باز شود.</li><li>عکس را انتخاب کنید و <b>Commit changes</b> را بزنید.</li><li>نام دقیق فایل (مثل <span dir=ltr>me.jpg</span>) را اینجا بنویسید و برگردید.</li></ol>
+  <a class="btn bl" style="display:block;text-align:center;text-decoration:none" target=_blank rel=noopener href="https://github.com/${owner}/${repo}/upload/main">باز کردن صفحهٔ آپلود گیت‌هاب</a>
+  <input id=gn dir=ltr placeholder="me.jpg"><button class=btn id=gu>ثبت لینک</button><p class=muted>۱ تا ۲ دقیقه بعد از آپلود، عکس نمایش داده می‌شود.</p>`);
+  m2.querySelector('#gu').onclick=()=>{const n=m2.querySelector('#gn').value.trim();if(!n)return;cb(base+encodeURIComponent(n));m2.remove()};
 }
 function profileForm(){
   let data=null;busy=false;
