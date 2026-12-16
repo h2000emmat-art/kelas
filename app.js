@@ -21,7 +21,7 @@ boot();
 
 function authView(){
   $('#nav').innerHTML='';
-  A.innerHTML=`<img class="hero" src="hero.svg"><div class="card">
+  A.innerHTML=`<img class="hero" src="logo-full.png"><div class="card">
   <div class="tabs"><button class="btn ${mode=='login'?'act':''}" onclick="mode='login';authView()">ورود</button>
   <button class="btn bl ${mode=='reg'?'act':''}" onclick="mode='reg';authView()">ثبت‌نام</button></div>
   ${mode=='reg'?`<input id=fn placeholder="نام"><input id=ln placeholder="نام خانوادگی">
@@ -67,13 +67,13 @@ function renderHome(){
   const empty=`<div class=card>${T()?'هنوز دوره‌ای نساخته‌اید':'هنوز وارد دوره‌ای نشده‌اید. کد دوره را از مدرس بگیرید و دکمهٔ بالا را بزنید.'}</div>`;
   let body;
   if(!list.length)body=empty;
-  else if(!catFilter&&cats.length)body=[...cats,''].map(g=>{const l=list.filter(c=>(c.category||'')==g);return l.length?`<h3 style="color:#fff;margin:16px 4px 0;text-shadow:0 2px 0 rgba(0,0,0,.15)">${esc(g||'بدون دسته')}</h3>`+l.map(courseCard).join(''):''}).join('');
+  else if(!catFilter&&cats.length)body=[...cats,''].map(g=>{const l=list.filter(c=>(c.category||'')==g);return l.length?`<h3 style="color:var(--deep);margin:16px 4px 0">${esc(g||'بدون دسته')}</h3>`+l.map(courseCard).join(''):''}).join('');
   else body=list.map(courseCard).join('');
   A.innerHTML=hdr(`سلام ${esc(me.name||'استاد')} 👋`)+
   (T()?`<button class="btn or" onclick="courseForm()">＋ دوره جدید</button>`:`<button class="btn or" onclick="joinForm()">🔑 ورود به دوره با کد</button>`)+
   `<button class="btn bl" onclick="profileForm()">📷 عکس پروفایل من</button>`+
   (cats.length?`<div class=chips><button class="chip ${!catFilter?'on':''}" onclick="setCat('')">همه</button>${cats.map(c=>`<button class="chip ${catFilter==c?'on':''}" data-c="${esc(c)}" onclick="setCat(this.dataset.c)">${esc(c)}</button>`).join('')}</div>`:'')+
-  (T()&&cats.length?`<button class="btn sm" style="width:auto" onclick="catsForm()">🏷 مدیریت دسته‌ها</button>`:'')+body;
+  (T()&&cats.length?`<button class="btn sm" style="width:auto" onclick="catsForm()">🏷 مدیریت دسته‌ها</button>`:'')+body+`<img class=brand src="logo-full.png">`;
 }
 function catsForm(){
   const m=modal(`<h3>مدیریت دسته‌ها</h3>${catsOf().map(c=>`<div class=row style="margin:6px 0"><input value="${esc(c)}" data-o="${esc(c)}"><button class="btn sm bl" style="flex:none" data-r="${esc(c)}">ذخیره</button><button class="btn sm or" style="flex:none" data-d="${esc(c)}">حذف</button></div>`).join('')}
@@ -167,7 +167,7 @@ async function openCourse(id){
   (T()?`<div class="card row"><div><span class=muted>کد ورود شاگردان</span><div class=code>${esc(cur.code)}</div><span class=tag>👥 ${fa(n)} شرکت‌کننده</span></div><button class="btn sm or" style="flex:none" onclick="copyCode()">کپی</button></div>`:
   ti?`<div class="card row"><img class=logo style="border-radius:50%" ${imgSrc(ti.avatar)}><div style="flex:3"><span class=muted>مدرس</span><h3>${esc(ti.full_name)}</h3></div></div>`:'')+
   (ts.map((t,i)=>{const p=pr[t.id]||{},tot=exs(t).length,d=nDone(t,p);return `<div class="card tap row" onclick="openTopic(${i})">
-  <div style="flex:none;width:46px;height:46px;border-radius:15px;background:var(--pur);color:#fff;display:grid;place-items:center;font-weight:900;box-shadow:0 5px 0 #4443c9">${fa(i+1)}</div>
+  <div style="flex:none;width:46px;height:46px;border-radius:15px;background:var(--pur);color:#fff;display:grid;place-items:center;font-weight:900;box-shadow:0 5px 0 var(--deep)">${fa(i+1)}</div>
   <div style="flex:4"><h3>${esc(t.title)}</h3>${!T()?`${tot?`<span class=tag>${d==tot?'✅':'⏳'} تمرین ${fa(d)}/${fa(tot)}</span> `:''}<span class=tag>${p.quiz_score!=null?'🏆 '+fa(p.quiz_score)+'٪':(t.quiz?.length?'❓ کویز':'')}</span>${(t.videos||[]).length?' <span class=tag>🎬</span>':''}`:''}</div>
   ${T()?`<button class="btn sm or" style="flex:none" onclick="event.stopPropagation();topicForm(${i})">✎</button>`:''}</div>`}).join('')||'<div class=card>هنوز جلسه‌ای اضافه نشده</div>');
 }
