@@ -157,3 +157,39 @@ body.wh,body.wh .tb{background:var(--card)}
 .cnt.red{background:#ec4a5f}.cnt.gray{background:#9aa1ab}.cnt .ic{width:16px;height:16px}
 .bub{background:var(--card);border-radius:18px;padding:14px;margin:10px 0;line-height:1.9;white-space:pre-wrap}.bub.me{background:var(--navsel)}.bub small{display:block;color:var(--mu);margin-bottom:4px}
 .bubt{white-space:pre-wrap;line-height:1.9}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#ec4a5f;margin-left:7px}
+
+/* ---- اسپلش ---- */
+#sp{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#FAF7F0;transition:opacity .7s ease,transform .7s ease}
+#sp.out{opacity:0;transform:scale(1.12);pointer-events:none}
+[data-theme=dark] #sp{background:#0d1218}
+.spbg{position:absolute;inset:-20%;background:radial-gradient(40% 35% at 20% 20%,rgba(25,191,209,.28),transparent 70%),radial-gradient(40% 35% at 85% 30%,rgba(243,153,37,.25),transparent 70%),radial-gradient(45% 40% at 50% 100%,rgba(33,84,118,.28),transparent 70%);animation:bgm 6s ease-in-out infinite alternate}
+@keyframes bgm{to{transform:translate(3%,-3%) scale(1.1)}}
+.rip{position:absolute;left:50%;top:41%;width:240px;height:240px;margin:-120px 0 0 -120px;border-radius:50%;border:2px solid rgba(33,84,118,.35);opacity:0;animation:rp 3s ease-out infinite}
+.r2{animation-delay:1s;border-color:rgba(243,153,37,.45)}.r3{animation-delay:2s;border-color:rgba(14,119,133,.4)}
+@keyframes rp{0%{transform:scale(.4);opacity:.9}100%{transform:scale(3.2);opacity:0}}
+.spc{position:relative;display:flex;flex-direction:column;align-items:center;gap:18px;width:80%;max-width:360px}
+.spl{position:relative;width:min(58vw,240px);aspect-ratio:495/560;animation:flo 4s ease-in-out 1.6s infinite}
+.sl{position:absolute;inset:0;width:100%;height:100%;opacity:0;filter:drop-shadow(0 12px 14px rgba(20,39,62,.25));animation:pin 1.1s cubic-bezier(.34,1.56,.64,1) forwards}
+.s1{--x:0;--y:-160%;--r:-70deg;animation-delay:.15s}.s2{--x:160%;--y:0;--r:90deg;animation-delay:.35s}.s3{--x:-160%;--y:0;--r:-90deg;animation-delay:.55s}.s4{--x:0;--y:160%;--r:70deg;animation-delay:.75s}
+@keyframes pin{0%{opacity:0;transform:translate(var(--x),var(--y)) rotate(var(--r)) scale(.2)}60%{opacity:1}100%{opacity:1;transform:none}}
+@keyframes flo{50%{transform:translateY(-10px) scale(1.03)}}
+.shine{position:absolute;inset:0;background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.75) 50%,transparent 65%);background-size:250% 100%;background-position:150% 0;-webkit-mask:url(logo-mark.png) center/100% 100% no-repeat;mask:url(logo-mark.png) center/100% 100% no-repeat;animation:sh 2.6s ease-in-out 1.9s infinite;pointer-events:none}
+@keyframes sh{0%{background-position:150% 0}60%,100%{background-position:-60% 0}}
+.spt img{width:min(68vw,300px);display:block;opacity:0;transform:translateY(16px);animation:up .9s ease 1.25s forwards}
+@keyframes up{to{opacity:1;transform:none}}
+.spd{font-size:15px;font-weight:700;color:var(--mu);opacity:0;animation:up .8s ease 1.7s forwards}
+.spp{width:min(52vw,220px);height:5px;border-radius:3px;background:rgba(127,140,160,.25);overflow:hidden;opacity:0;animation:up .6s ease 1.7s forwards}
+.spp i{display:block;height:100%;width:40%;border-radius:3px;background:linear-gradient(270deg,#0E7785,#F39925);animation:ld 1.3s ease-in-out infinite}
+@keyframes ld{0%{margin-right:-40%}100%{margin-right:100%}}
+/* ---- لوگوی محو پس‌زمینه ---- */
+.wm{display:none;position:fixed;left:50%;top:48%;width:86%;max-width:440px;transform:translate(-50%,-50%);opacity:.08;pointer-events:none;z-index:0}
+body.wh .wm{display:block}
+[data-theme=dark] .wm{opacity:.1}
+/* ---- دورهٔ قفل (غیرفعال) ---- */
+.cr.lock .av2,.cr.lock .c1 b,.cr.lock .sub{filter:grayscale(1);opacity:.5}
+.cr.lock .cnt{background:#9aa1ab}
+.pts{list-style:none;margin:0;padding:0}.pts li{display:flex;gap:10px;align-items:flex-start;padding:7px 0;line-height:1.8}.pts .ic{color:#3bbd5a;margin-top:5px;width:20px;height:20px}
+.otl{display:flex;align-items:center;gap:12px;padding:10px 0}.otl+.otl{border-top:1px solid var(--ln)}.otl .n{width:34px;height:34px;border-radius:11px;background:var(--surf2);color:var(--mu);display:grid;place-items:center;font-weight:900;flex:none}.otl .ic{color:var(--mu);width:18px;height:18px;margin-right:auto}
+.infoh{text-align:center;padding:6px 0 4px}.infoh .av2{width:96px;height:96px;margin:6px auto 10px;font-size:40px}
+a.btn{text-decoration:none}
+.card.gray{opacity:.6}
